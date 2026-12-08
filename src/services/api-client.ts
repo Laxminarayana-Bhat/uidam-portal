@@ -195,7 +195,7 @@ class ApiClient {
    * @returns {Promise<string>} A promise that resolves to the new access token
    */
   private async refreshAccessToken(refreshToken: string): Promise<string> {
-    const response = await axios.post(`${API_CONFIG.AUTH_SERVER_URL}/oauth2/token`, {
+    const response = await axios.post(`${API_CONFIG.AUTH_SERVER_URL}${API_CONFIG.SESSION_API_PREFIX}/oauth2/token`, {
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
       client_id: OAUTH_CONFIG.CLIENT_ID,

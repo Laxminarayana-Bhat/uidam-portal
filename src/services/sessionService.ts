@@ -16,7 +16,6 @@
 * <p>SPDX-License-Identifier: Apache-2.0
 ********************************************************************************/
 import { SessionsResponse } from '@/types';
-import { getConfig } from '@config/runtimeConfig';
 import { API_CONFIG, OAUTH_CONFIG } from '@config/app.config';
 
 /** Shape of a single token entry returned by the backend. */
@@ -45,13 +44,11 @@ interface RawTokensResponse {
 /**
  * Service for managing user active sessions.
  *
- * Routes requests through the nginx/Vite proxy (relative URLs) so the browser
- * stays same-origin and CORS is not triggered. nginx proxies /sdp/ to the
- * auth server; Vite dev proxy does the same. Only Authorization + Content-Type
+ * Calls the configured auth server directly. Only Authorization + Content-Type
  * headers are sent — no user-id / X-Correlation-ID that the auth server rejects.
  *
- * The session path prefix (e.g. "/sdp") is read from REACT_APP_SESSION_API_PREFIX
- * in public/config.json so it can be adjusted per deployment without a rebuild.
+ * The session path prefix comes from the tenant selected at login, with
+ * REACT_APP_SESSION_API_PREFIX as a deployment fallback.
  *
  * Endpoints (per backend curl spec):
  * - GET  {prefix}/self/tokens/active
@@ -70,11 +67,11 @@ export class SessionService {
   }
 
   /**
-   * Returns the session API prefix from runtime config (e.g. "/sdp").
+   * Returns the shared tenant prefix used by session and OAuth2 requests.
    * @returns {string} The session API prefix
    */
   private static getPrefix(): string {
-    return getConfig().REACT_APP_SESSION_API_PREFIX ?? '/sdp';
+    return API_CONFIG.SESSION_API_PREFIX;
   }
 
   /**

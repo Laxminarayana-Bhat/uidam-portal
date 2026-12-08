@@ -123,6 +123,26 @@ describe('Login', () => {
   });
 
   describe('Login Flow', () => {
+    it('persists the normalized entered tenant before initiating OAuth login', async () => {
+      const store = createMockStore();
+      mockInitiateLogin.mockImplementationOnce(async () => {
+        expect(localStorage.getItem('uidam_tenant_id')).toBe('new-tenant');
+      });
+      renderLogin(store);
+
+      fireEvent.change(screen.getByRole('textbox', { name: 'Tenant ID' }), {
+        target: { value: ' NEW-TENANT ' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Sign In with UIDAM/i }));
+
+      await waitFor(() => {
+        expect(mockInitiateLogin).toHaveBeenCalledTimes(1);
+        expect(store.getState().auth.error).toBeNull();
+      });
+      expect(mockValidateTenant).toHaveBeenCalledWith('new-tenant');
+      expect(localStorage.getItem('uidam_tenant_id')).toBe('new-tenant');
+    });
+
     it('calls authService.initiateLogin when sign in button is clicked', async () => {
       const store = createMockStore();
       mockInitiateLogin.mockResolvedValueOnce(undefined);

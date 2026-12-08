@@ -35,7 +35,6 @@ import { RootState } from '@store/index';
 import { loginStart, loginFailure, resetLoading } from '@store/slices/authSlice';
 import { authService } from '@services/auth.service';
 import { OAUTH_CONFIG } from '@config/app.config';
-import { setRuntimeConfigValue } from '@config/runtimeConfig';
 
 const TENANT_ID_STORAGE_KEY = 'uidam_tenant_id';
 
@@ -92,7 +91,6 @@ const Login: React.FC = () => {
       // here and displayed on this page — the redirect never happens.
       await authService.validateTenant(tid);
       localStorage.setItem(TENANT_ID_STORAGE_KEY, tid);
-      setRuntimeConfigValue('REACT_APP_SESSION_API_PREFIX', `/${tid}`);
       // Redirect to OAuth2 authorization server
       await authService.initiateLogin();
     } catch (err) {

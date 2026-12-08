@@ -343,6 +343,29 @@ describe('api-client', () => {
       expect(true).toBe(true);
     });
 
+    it('should refresh tokens using the persisted tenant prefix and retry the request', async () => {
+      const retryRequest = Object.assign(
+        jest.fn().mockResolvedValue({ data: { success: true } }),
+        mockAxiosInstance
+      );
+      mockAxios.create.mockReturnValueOnce(retryRequest);
+      mockAxios.post.mockResolvedValueOnce({ data: { access_token: 'new-token' } });
+      localStorage.setItem('uidam_tenant_id', 'new-tenant');
+      localStorage.setItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY, 'refresh-token');
+      new ApiClient('https://test.api.com');
+      const errorHandler = (mockAxiosInstance.interceptors.response.use as jest.Mock).mock.calls[0][1];
+      const originalRequest = { headers: {} };
+
+      await errorHandler({ response: { status: 401 }, config: originalRequest });
+
+      expect(mockAxios.post).toHaveBeenCalledWith(
+        'https://auth.example.com/new-tenant/oauth2/token',
+        expect.objectContaining({ grant_type: 'refresh_token', refresh_token: 'refresh-token' })
+      );
+      expect(retryRequest).toHaveBeenCalledWith(originalRequest);
+      expect(localStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY)).toBe('new-token');
+    });
+
     it('should not retry 401 errors twice', async () => {
       new ApiClient('https://test.api.com');
       

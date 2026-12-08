@@ -18,18 +18,12 @@
 import { SessionsResponse } from '@/types';
 
 jest.mock('@config/runtimeConfig', () => ({
-  getConfig: jest.fn().mockReturnValue({ REACT_APP_SESSION_API_PREFIX: '/sdp' }),
-}));
-
-jest.mock('@config/app.config', () => ({
-  API_CONFIG: {
-    AUTH_SERVER_URL: 'https://localhost:9443',
-    API_TIMEOUT: 30000,
-  },
-  OAUTH_CONFIG: {
-    TOKEN_STORAGE_KEY: 'uidam_admin_token',
-    REFRESH_TOKEN_STORAGE_KEY: 'uidam_admin_refresh_token',
-  },
+  getConfig: jest.fn().mockReturnValue({
+    REACT_APP_SESSION_API_PREFIX: '/sdp',
+    REACT_APP_UIDAM_AUTH_SERVER_URL: 'https://localhost:9443',
+    REACT_APP_TOKEN_STORAGE_KEY: 'uidam_admin_token',
+    REACT_APP_REFRESH_TOKEN_STORAGE_KEY: 'uidam_admin_refresh_token',
+  }),
 }));
 
 import { SessionService } from './sessionService';
@@ -134,6 +128,27 @@ describe('SessionService', () => {
 
   afterEach(() => {
     mockLocalStorage.clear();
+  });
+
+  it('should use the selected tenant for all self and admin session endpoints', async () => {
+    mockLocalStorage.setItem('uidam_tenant_id', 'new-tenant');
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => mockRawSelfResponse,
+    });
+
+    await SessionService.getActiveSessions();
+    await SessionService.terminateSessions(['session-1']);
+    await SessionService.getAdminActiveSessions('test-user');
+    await SessionService.terminateAdminSessions('test-user', ['session-1']);
+
+    expect((global.fetch as jest.Mock).mock.calls.map(([url]) => url)).toEqual([
+      `${BASE_URL}/new-tenant/self/tokens/active`,
+      `${BASE_URL}/new-tenant/self/tokens/invalidate`,
+      `${BASE_URL}/new-tenant/admin/tokens/active`,
+      `${BASE_URL}/new-tenant/admin/tokens/invalidate`,
+    ]);
   });
 
   describe('getActiveSessions', () => {
