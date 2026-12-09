@@ -150,12 +150,12 @@ const scopesMock = (hasAnyFn: (...s: string[]) => boolean, hasFn = (_s: string) 
 // ---------------------------------------------------------------------------
 describe('DefaultRedirect', () => {
   beforeEach(() => {
-    localStorage.setItem('uidam_tenant_id', 'sdp');
+    sessionStorage.setItem('uidam_tenant_id', 'sdp');
   });
 
   afterEach(() => {
     mockUseScopes.mockReset();
-    localStorage.removeItem('uidam_tenant_id');
+    sessionStorage.removeItem('uidam_tenant_id');
     window.history.pushState({}, '', '/');
   });
 
@@ -219,13 +219,13 @@ describe('DefaultRedirect', () => {
 // ---------------------------------------------------------------------------
 describe('DashboardGuard', () => {
   beforeEach(() => {
-    localStorage.setItem('uidam_tenant_id', 'sdp');
+    sessionStorage.setItem('uidam_tenant_id', 'sdp');
   });
 
   afterEach(() => {
     mockUseScopes.mockReset();
     jest.resetModules();
-    localStorage.removeItem('uidam_tenant_id');
+    sessionStorage.removeItem('uidam_tenant_id');
     window.history.pushState({}, '', '/');
   });
 

@@ -34,7 +34,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { RootState } from '@store/index';
 import { loginStart, loginFailure, resetLoading } from '@store/slices/authSlice';
 import { authService } from '@services/auth.service';
-import { OAUTH_CONFIG } from '@config/app.config';
 
 const TENANT_ID_STORAGE_KEY = 'uidam_tenant_id';
 
@@ -50,36 +49,17 @@ const Login: React.FC = () => {
   }, [dispatch]);
   const [tenantId, setTenantId] = useState<string>(
     tenantIdFromUrl?.toLowerCase()
-    ?? localStorage.getItem(TENANT_ID_STORAGE_KEY)
+    ?? sessionStorage.getItem(TENANT_ID_STORAGE_KEY)
     ?? ''
   );
 
-  // Redirect to dashboard immediately if the user is already authenticated
-  // (e.g. this tab was opened while another tab is already logged in)
+  // Restore this tab's authenticated route after a reload.
   useEffect(() => {
     if (isAuthenticated) {
-      const stored = localStorage.getItem(TENANT_ID_STORAGE_KEY) ?? '';
+      const stored = sessionStorage.getItem(TENANT_ID_STORAGE_KEY) ?? '';
       navigate(stored ? `/uidam/${stored}/dashboard` : '/login', { replace: true });
     }
   }, [isAuthenticated, navigate]);
-
-  // Cross-tab login sync: when another tab completes login and writes the
-  // access token to localStorage, the browser fires a 'storage' event on
-  // every OTHER tab. Redirect to dashboard so the user lands there directly.
-  useEffect(() => {
-    const handleStorageChange = (event: StorageEvent) => {
-      if (
-        event.storageArea === localStorage &&
-        event.key === OAUTH_CONFIG.TOKEN_STORAGE_KEY &&
-        event.newValue !== null
-      ) {
-        const stored = localStorage.getItem(TENANT_ID_STORAGE_KEY) ?? '';
-        navigate(stored ? `/uidam/${stored}/dashboard` : '/login', { replace: true });
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, [navigate]);
 
   const handleLogin = async () => {
     dispatch(loginStart());
@@ -90,7 +70,7 @@ const Login: React.FC = () => {
       // If the auth server returns TENANT_RESOLUTION_FAILED, an error is thrown
       // here and displayed on this page — the redirect never happens.
       await authService.validateTenant(tid);
-      localStorage.setItem(TENANT_ID_STORAGE_KEY, tid);
+      sessionStorage.setItem(TENANT_ID_STORAGE_KEY, tid);
       // Redirect to OAuth2 authorization server
       await authService.initiateLogin();
     } catch (err) {

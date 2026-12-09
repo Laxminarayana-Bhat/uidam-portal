@@ -91,15 +91,12 @@ describe('AuthService', () => {
       expect(window.location.href).toContain('code_challenge_method=S256');
     });
 
-    it('should store state in sessionStorage and localStorage', async () => {
+    it('should store OAuth state only in this tab', async () => {
       await authService.initiateLogin();
 
       const sessionState = sessionStorage.getItem('oauth_state');
-      const localState = localStorage.getItem('oauth_state');
-      
       expect(sessionState).toBeTruthy();
-      expect(localState).toBeTruthy();
-      expect(sessionState).toBe(localState);
+      expect(localStorage.getItem('oauth_state')).toBeNull();
     });
 
     it('should store PKCE code verifier in sessionStorage', async () => {
@@ -109,10 +106,10 @@ describe('AuthService', () => {
       expect(codeVerifier).toBeTruthy();
     });
 
-    it('should store debug info in localStorage', async () => {
+    it('should store debug info in sessionStorage', async () => {
       await authService.initiateLogin();
 
-      const debugInfo = localStorage.getItem('oauth_state_debug');
+      const debugInfo = sessionStorage.getItem('oauth_state_debug');
       expect(debugInfo).toBeTruthy();
       
       const parsed = JSON.parse(debugInfo!);
@@ -162,7 +159,7 @@ describe('AuthService', () => {
         firstName: '',
         lastName: '',
       });
-      expect(JSON.parse(localStorage.getItem('uidam_user_profile')!)).toEqual(result.user);
+      expect(JSON.parse(sessionStorage.getItem('uidam_user_profile')!)).toEqual(result.user);
       expect(result.tokens).toHaveProperty('accessToken', accessToken);
       expect(result.tokens).toHaveProperty('refreshToken', 'test-refresh-token');
     });
@@ -191,8 +188,8 @@ describe('AuthService', () => {
         firstName: 'Id',
         lastName: 'Token',
       });
-      expect(JSON.parse(localStorage.getItem('uidam_user_profile')!)).toEqual(result.user);
-      expect(localStorage.getItem('uidam_token_scopes')).toBe('ViewUsers');
+      expect(JSON.parse(sessionStorage.getItem('uidam_user_profile')!)).toEqual(result.user);
+      expect(sessionStorage.getItem('uidam_token_scopes')).toBe('ViewUsers');
     });
 
     it('should throw error if state does not match', async () => {
@@ -211,10 +208,10 @@ describe('AuthService', () => {
       await authService.handleAuthCallback(mockCode, mockState);
 
       expect(sessionStorage.getItem('oauth_state')).toBeNull();
-      expect(localStorage.getItem('oauth_state')).toBeNull();
+      expect(sessionStorage.getItem('oauth_state')).toBeNull();
     });
 
-    it('should store tokens in localStorage', async () => {
+    it('should store tokens in sessionStorage', async () => {
       mockFetch
         .mockResolvedValueOnce({
           ok: true,
@@ -223,8 +220,8 @@ describe('AuthService', () => {
 
       await authService.handleAuthCallback(mockCode, mockState);
 
-      expect(localStorage.getItem('uidam_access_token')).toBe('test-access-token');
-      expect(localStorage.getItem('uidam_refresh_token')).toBe('test-refresh-token');
+      expect(sessionStorage.getItem('uidam_access_token')).toBe('test-access-token');
+      expect(sessionStorage.getItem('uidam_refresh_token')).toBe('test-refresh-token');
     });
 
     it('should handle token exchange failure', async () => {
@@ -296,8 +293,8 @@ describe('AuthService', () => {
 
   describe('logout', () => {
     it('should call OAuth2 logout endpoint with access token and clear storage', async () => {
-      localStorage.setItem('uidam_access_token', 'test-access-token');
-      localStorage.setItem('uidam_refresh_token', 'test-refresh');
+      sessionStorage.setItem('uidam_access_token', 'test-access-token');
+      sessionStorage.setItem('uidam_refresh_token', 'test-refresh');
 
       mockFetch.mockResolvedValueOnce({ ok: true });
 
@@ -323,12 +320,12 @@ describe('AuthService', () => {
       expect(formData.get('state')).toBeTruthy();
 
       // Verify storage cleared
-      expect(localStorage.getItem('uidam_access_token')).toBeNull();
-      expect(localStorage.getItem('uidam_refresh_token')).toBeNull();
+      expect(sessionStorage.getItem('uidam_access_token')).toBeNull();
+      expect(sessionStorage.getItem('uidam_refresh_token')).toBeNull();
     });
 
     it('should use custom post_logout_redirect_uri when provided', async () => {
-      localStorage.setItem('uidam_access_token', 'test-token');
+      sessionStorage.setItem('uidam_access_token', 'test-token');
 
       mockFetch.mockResolvedValueOnce({ ok: true });
 
@@ -342,16 +339,16 @@ describe('AuthService', () => {
     });
 
     it('should clear storage even if logout request fails', async () => {
-      localStorage.setItem('uidam_access_token', 'test-token');
-      localStorage.setItem('uidam_refresh_token', 'test-refresh');
+      sessionStorage.setItem('uidam_access_token', 'test-token');
+      sessionStorage.setItem('uidam_refresh_token', 'test-refresh');
 
       mockFetch.mockRejectedValueOnce(new Error('Network error'));
 
       await authService.logout();
 
       // Storage should still be cleared
-      expect(localStorage.getItem('uidam_access_token')).toBeNull();
-      expect(localStorage.getItem('uidam_refresh_token')).toBeNull();
+      expect(sessionStorage.getItem('uidam_access_token')).toBeNull();
+      expect(sessionStorage.getItem('uidam_refresh_token')).toBeNull();
       expect(consoleWarnSpy).toHaveBeenCalledWith(
         'Logout request failed:',
         expect.any(Error)
@@ -362,12 +359,12 @@ describe('AuthService', () => {
       await authService.logout();
 
       expect(mockFetch).not.toHaveBeenCalled();
-      expect(localStorage.getItem('uidam_access_token')).toBeNull();
+      expect(sessionStorage.getItem('uidam_access_token')).toBeNull();
     });
 
     it('should clear pkce_code_verifier from sessionStorage on logout', async () => {
       sessionStorage.setItem('pkce_code_verifier', 'test-verifier');
-      localStorage.setItem('uidam_access_token', 'test-token');
+      sessionStorage.setItem('uidam_access_token', 'test-token');
 
       mockFetch.mockResolvedValueOnce({ ok: true });
 
@@ -377,7 +374,7 @@ describe('AuthService', () => {
     });
 
     it('should log logout details to console', async () => {
-      localStorage.setItem('uidam_access_token', 'test-token');
+      sessionStorage.setItem('uidam_access_token', 'test-token');
 
       mockFetch.mockResolvedValueOnce({ ok: true });
 
@@ -393,7 +390,7 @@ describe('AuthService', () => {
     });
 
     it('should handle logout with 302 redirect status', async () => {
-      localStorage.setItem('uidam_access_token', 'test-token');
+      sessionStorage.setItem('uidam_access_token', 'test-token');
 
       // Mock 302 response (redirect)
       mockFetch.mockResolvedValueOnce({
@@ -407,7 +404,7 @@ describe('AuthService', () => {
       await authService.logout();
 
       // Should still clear storage
-      expect(localStorage.getItem('uidam_access_token')).toBeNull();
+      expect(sessionStorage.getItem('uidam_access_token')).toBeNull();
     });
   });
 
@@ -454,7 +451,7 @@ describe('AuthService', () => {
 
   describe('Token Management', () => {
     it('should get stored token', () => {
-      localStorage.setItem('uidam_access_token', 'test-token');
+      sessionStorage.setItem('uidam_access_token', 'test-token');
       
       const token = authService.getStoredToken();
       
@@ -462,7 +459,7 @@ describe('AuthService', () => {
     });
 
     it('should get stored refresh token', () => {
-      localStorage.setItem('uidam_refresh_token', 'refresh-token');
+      sessionStorage.setItem('uidam_refresh_token', 'refresh-token');
       
       const token = authService.getStoredRefreshToken();
       
@@ -470,7 +467,7 @@ describe('AuthService', () => {
     });
 
     it('should get stored scopes', () => {
-      localStorage.setItem('uidam_token_scopes', 'openid profile email');
+      sessionStorage.setItem('uidam_token_scopes', 'openid profile email');
       
       const scopes = authService.getStoredScopes();
       
@@ -485,14 +482,14 @@ describe('AuthService', () => {
 
     it('should check if token is expired', () => {
       const futureTime = Date.now() + 10000;
-      localStorage.setItem('uidam_token_expires_at', futureTime.toString());
+      sessionStorage.setItem('uidam_token_expires_at', futureTime.toString());
       
       expect(authService.isTokenExpired()).toBe(false);
     });
 
     it('should return true if token expiration time has passed', () => {
       const pastTime = Date.now() - 10000;
-      localStorage.setItem('uidam_token_expires_at', pastTime.toString());
+      sessionStorage.setItem('uidam_token_expires_at', pastTime.toString());
       
       expect(authService.isTokenExpired()).toBe(true);
     });
@@ -503,8 +500,8 @@ describe('AuthService', () => {
 
     it('should check if user is authenticated', () => {
       const futureTime = Date.now() + 10000;
-      localStorage.setItem('uidam_access_token', 'test-token');
-      localStorage.setItem('uidam_token_expires_at', futureTime.toString());
+      sessionStorage.setItem('uidam_access_token', 'test-token');
+      sessionStorage.setItem('uidam_token_expires_at', futureTime.toString());
       
       expect(authService.isAuthenticated()).toBe(true);
     });
@@ -515,26 +512,26 @@ describe('AuthService', () => {
 
     it('should return false if token is expired', () => {
       const pastTime = Date.now() - 10000;
-      localStorage.setItem('uidam_access_token', 'test-token');
-      localStorage.setItem('uidam_token_expires_at', pastTime.toString());
+      sessionStorage.setItem('uidam_access_token', 'test-token');
+      sessionStorage.setItem('uidam_token_expires_at', pastTime.toString());
       
       expect(authService.isAuthenticated()).toBe(false);
     });
 
     it('should clear all stored tokens', () => {
-      localStorage.setItem('uidam_access_token', 'token');
-      localStorage.setItem('uidam_refresh_token', 'refresh');
-      localStorage.setItem('uidam_token_expires_at', '12345');
-      localStorage.setItem('uidam_token_scopes', 'openid');
-      localStorage.setItem('uidam_user_profile', '{}');
+      sessionStorage.setItem('uidam_access_token', 'token');
+      sessionStorage.setItem('uidam_refresh_token', 'refresh');
+      sessionStorage.setItem('uidam_token_expires_at', '12345');
+      sessionStorage.setItem('uidam_token_scopes', 'openid');
+      sessionStorage.setItem('uidam_user_profile', '{}');
       
       authService.clearStoredTokens();
       
-      expect(localStorage.getItem('uidam_access_token')).toBeNull();
-      expect(localStorage.getItem('uidam_refresh_token')).toBeNull();
-      expect(localStorage.getItem('uidam_token_expires_at')).toBeNull();
-      expect(localStorage.getItem('uidam_token_scopes')).toBeNull();
-      expect(localStorage.getItem('uidam_user_profile')).toBeNull();
+      expect(sessionStorage.getItem('uidam_access_token')).toBeNull();
+      expect(sessionStorage.getItem('uidam_refresh_token')).toBeNull();
+      expect(sessionStorage.getItem('uidam_token_expires_at')).toBeNull();
+      expect(sessionStorage.getItem('uidam_token_scopes')).toBeNull();
+      expect(sessionStorage.getItem('uidam_user_profile')).toBeNull();
     });
   });
 
@@ -606,26 +603,16 @@ describe('AuthService', () => {
       scope: 'openid profile',
     };
 
-    it('should continue with warning when no state is stored', async () => {
-      mockFetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => mockTokenResponse,
-        });
-
-      // No state stored - should warn but continue
-      const result = await authService.handleAuthCallback(mockCode, 'some-state');
-
-      expect(consoleWarnSpy).toHaveBeenCalledWith(
-        'No stored state found, but continuing for debugging...'
-      );
-      expect(result.user).toBeDefined();
-      expect(result.tokens).toBeDefined();
+    it('should reject a callback when this tab has no OAuth state', async () => {
+      await expect(authService.handleAuthCallback(mockCode, 'some-state'))
+        .rejects.toThrow('No stored state found in this tab');
+      expect(mockFetch).not.toHaveBeenCalled();
     });
 
-    it('should use localStorage state if sessionStorage is empty', async () => {
+    it('should use this tab state even when another tab has written shared state', async () => {
       const state = 'test-state-local';
-      localStorage.setItem('oauth_state', state);
+      sessionStorage.setItem('oauth_state', state);
+      localStorage.setItem('oauth_state', 'other-tab-state');
       sessionStorage.setItem('pkce_code_verifier', 'test-verifier');
 
       mockFetch
@@ -638,13 +625,14 @@ describe('AuthService', () => {
 
       expect(result.user).toBeDefined();
       expect(result.tokens).toBeDefined();
+      expect(localStorage.getItem('oauth_state')).toBe('other-tab-state');
     });
 
     it('should log detailed debug info during state verification', async () => {
       const state = 'test-state';
       sessionStorage.setItem('oauth_state', state);
       sessionStorage.setItem('pkce_code_verifier', 'test-verifier');
-      localStorage.setItem('oauth_state_debug', JSON.stringify({ timestamp: '2023-01-01', url: 'http://test.com' }));
+      sessionStorage.setItem('oauth_state_debug', JSON.stringify({ timestamp: '2023-01-01', url: 'http://test.com' }));
 
       mockFetch
         .mockResolvedValueOnce({
@@ -683,7 +671,7 @@ describe('AuthService', () => {
       const state = 'test-state';
       sessionStorage.setItem('oauth_state', state);
       sessionStorage.setItem('pkce_code_verifier', 'test-verifier');
-      localStorage.setItem('oauth_state_debug', '{"test": "data"}');
+      sessionStorage.setItem('oauth_state_debug', '{"test": "data"}');
 
       mockFetch
         .mockResolvedValueOnce({
@@ -693,7 +681,7 @@ describe('AuthService', () => {
 
       await authService.handleAuthCallback(mockCode, state);
 
-      expect(localStorage.getItem('oauth_state_debug')).toBeNull();
+      expect(sessionStorage.getItem('oauth_state_debug')).toBeNull();
     });
   });
 
@@ -1149,8 +1137,8 @@ describe('AuthService', () => {
 
       await authService.refreshToken('old-token');
 
-      expect(localStorage.getItem('uidam_access_token')).toBe('refreshed-token');
-      expect(localStorage.getItem('uidam_refresh_token')).toBe('refreshed-refresh');
+      expect(sessionStorage.getItem('uidam_access_token')).toBe('refreshed-token');
+      expect(sessionStorage.getItem('uidam_refresh_token')).toBe('refreshed-refresh');
     });
 
     it('should handle refresh without client_secret', async () => {
@@ -1185,7 +1173,7 @@ describe('AuthService', () => {
 
   describe('logout - comprehensive coverage', () => {
     it('should include all required OAuth2 logout parameters', async () => {
-      localStorage.setItem('uidam_access_token', 'test-token');
+      sessionStorage.setItem('uidam_access_token', 'test-token');
 
       mockFetch.mockResolvedValueOnce({ ok: true });
 
@@ -1206,7 +1194,7 @@ describe('AuthService', () => {
     });
 
     it('should generate unique state for each logout request', async () => {
-      localStorage.setItem('uidam_access_token', 'test-token');
+      sessionStorage.setItem('uidam_access_token', 'test-token');
 
       mockFetch.mockResolvedValue({ ok: true });
 
@@ -1214,7 +1202,7 @@ describe('AuthService', () => {
       const state1 = (mockFetch.mock.calls[0][1].body as URLSearchParams).get('state');
 
       mockFetch.mockClear();
-      localStorage.setItem('uidam_access_token', 'test-token');
+      sessionStorage.setItem('uidam_access_token', 'test-token');
 
       await authService.logout();
       const state2 = (mockFetch.mock.calls[0][1].body as URLSearchParams).get('state');
@@ -1224,27 +1212,27 @@ describe('AuthService', () => {
 
     it('should clear all token-related items from storage', async () => {
       // Setup storage with multiple items
-      localStorage.setItem('uidam_access_token', 'test-token');
-      localStorage.setItem('uidam_refresh_token', 'test-refresh');
-      localStorage.setItem('uidam_token_expires_at', '123456789');
-      localStorage.setItem('uidam_token_scopes', 'openid profile');
-      localStorage.setItem('uidam_user_profile', JSON.stringify({ id: '1' }));
+      sessionStorage.setItem('uidam_access_token', 'test-token');
+      sessionStorage.setItem('uidam_refresh_token', 'test-refresh');
+      sessionStorage.setItem('uidam_token_expires_at', '123456789');
+      sessionStorage.setItem('uidam_token_scopes', 'openid profile');
+      sessionStorage.setItem('uidam_user_profile', JSON.stringify({ id: '1' }));
       sessionStorage.setItem('pkce_code_verifier', 'test-verifier');
 
       mockFetch.mockResolvedValueOnce({ ok: true });
 
       await authService.logout();
 
-      expect(localStorage.getItem('uidam_access_token')).toBeNull();
-      expect(localStorage.getItem('uidam_refresh_token')).toBeNull();
-      expect(localStorage.getItem('uidam_token_expires_at')).toBeNull();
-      expect(localStorage.getItem('uidam_token_scopes')).toBeNull();
-      expect(localStorage.getItem('uidam_user_profile')).toBeNull();
+      expect(sessionStorage.getItem('uidam_access_token')).toBeNull();
+      expect(sessionStorage.getItem('uidam_refresh_token')).toBeNull();
+      expect(sessionStorage.getItem('uidam_token_expires_at')).toBeNull();
+      expect(sessionStorage.getItem('uidam_token_scopes')).toBeNull();
+      expect(sessionStorage.getItem('uidam_user_profile')).toBeNull();
       expect(sessionStorage.getItem('pkce_code_verifier')).toBeNull();
     });
 
     it('should use POST_LOGOUT_REDIRECT_URI from config', async () => {
-      localStorage.setItem('uidam_access_token', 'test-token');
+      sessionStorage.setItem('uidam_access_token', 'test-token');
 
       // Mock the config to have POST_LOGOUT_REDIRECT_URI
       // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -1263,7 +1251,7 @@ describe('AuthService', () => {
 
     it('should construct correct logout URL with encoded access token', async () => {
       const tokenWithSpecialChars = 'test-token+/=';
-      localStorage.setItem('uidam_access_token', tokenWithSpecialChars);
+      sessionStorage.setItem('uidam_access_token', tokenWithSpecialChars);
 
       mockFetch.mockResolvedValueOnce({ ok: true });
 
@@ -1289,7 +1277,7 @@ describe('AuthService', () => {
       { name: 'blank scope', scopes: [''] },
       { name: 'whitespace scope', scopes: ['ViewUsers ManageUsers'] },
     ])('should fail closed for a $name user scopes claim', ({ scopes }) => {
-      localStorage.setItem('uidam_token_scopes', 'ManageUsers ManageAccounts');
+      sessionStorage.setItem('uidam_token_scopes', 'ManageUsers ManageAccounts');
 
       (authService as any).storeTokens({
         access_token: createTestToken({ scope: 'ManageUsers ManageAccounts', scopes }),
@@ -1299,7 +1287,7 @@ describe('AuthService', () => {
         scope: 'ManageUsers ManageAccounts',
       });
 
-      expect(localStorage.getItem('uidam_token_scopes')).toBe('');
+      expect(sessionStorage.getItem('uidam_token_scopes')).toBe('');
       expect(authService.getStoredScopes()).toEqual([]);
       if (!Array.isArray(scopes) || scopes.length > 0) {
         expect(consoleWarnSpy).toHaveBeenCalledWith(
@@ -1321,7 +1309,7 @@ describe('AuthService', () => {
     });
 
     it('should clear previous permissions when a refreshed token has no user scopes', async () => {
-      localStorage.setItem('uidam_token_scopes', 'ViewUsers ManageUsers');
+      sessionStorage.setItem('uidam_token_scopes', 'ViewUsers ManageUsers');
       mockFetch.mockResolvedValueOnce({
         ok: true,
         json: async () => ({
@@ -1335,7 +1323,7 @@ describe('AuthService', () => {
 
       await authService.refreshToken('refresh');
 
-      expect(localStorage.getItem('uidam_token_scopes')).toBe('');
+      expect(sessionStorage.getItem('uidam_token_scopes')).toBe('');
       expect(authService.getStoredScopes()).toEqual([]);
     });
 
@@ -1350,11 +1338,11 @@ describe('AuthService', () => {
 
       (authService as any).storeTokens(tokenResponse);
 
-      expect(localStorage.getItem('uidam_access_token')).toBe(tokenResponse.access_token);
-      expect(localStorage.getItem('uidam_refresh_token')).toBe('refresh');
-      expect(localStorage.getItem('uidam_token_scopes')).toBe('openid profile email');
+      expect(sessionStorage.getItem('uidam_access_token')).toBe(tokenResponse.access_token);
+      expect(sessionStorage.getItem('uidam_refresh_token')).toBe('refresh');
+      expect(sessionStorage.getItem('uidam_token_scopes')).toBe('openid profile email');
       
-      const expiresAt = localStorage.getItem('uidam_token_expires_at');
+      const expiresAt = sessionStorage.getItem('uidam_token_expires_at');
       expect(expiresAt).toBeTruthy();
       expect(parseInt(expiresAt!)).toBeGreaterThan(Date.now());
     });
@@ -1374,7 +1362,7 @@ describe('AuthService', () => {
         scope: 'UIDAMSystem ViewUsers ManageUsers ManageUserRolesAndPermissions',
       });
 
-      expect(localStorage.getItem('uidam_token_scopes')).toBe('ViewUsers SelfManage');
+      expect(sessionStorage.getItem('uidam_token_scopes')).toBe('ViewUsers SelfManage');
       expect(authService.getStoredScopes()).not.toContain('ManageUsers');
     });
 
@@ -1389,7 +1377,7 @@ describe('AuthService', () => {
 
       (authService as any).storeTokens(tokenResponse);
 
-      expect(localStorage.getItem('uidam_token_scopes')).toBe('');
+      expect(sessionStorage.getItem('uidam_token_scopes')).toBe('');
     });
   });
 
@@ -1408,7 +1396,7 @@ describe('AuthService', () => {
 
       (authService as any).storeUserProfile(profile);
 
-      const stored = localStorage.getItem('uidam_user_profile');
+      const stored = sessionStorage.getItem('uidam_user_profile');
       expect(stored).toBeTruthy();
       expect(JSON.parse(stored!)).toEqual(profile);
     });
@@ -1448,8 +1436,8 @@ describe('AuthService', () => {
   describe('Edge cases and error scenarios', () => {
     it('should handle very long token expiration time', () => {
       const veryFutureTime = Date.now() + 999999999999;
-      localStorage.setItem('uidam_token_expires_at', veryFutureTime.toString());
-      localStorage.setItem('uidam_access_token', 'token');
+      sessionStorage.setItem('uidam_token_expires_at', veryFutureTime.toString());
+      sessionStorage.setItem('uidam_access_token', 'token');
 
       expect(authService.isTokenExpired()).toBe(false);
       expect(authService.isAuthenticated()).toBe(true);
@@ -1457,30 +1445,30 @@ describe('AuthService', () => {
 
     it('should handle token expiration at exact boundary', () => {
       const now = Date.now();
-      localStorage.setItem('uidam_token_expires_at', now.toString());
-      localStorage.setItem('uidam_access_token', 'token');
+      sessionStorage.setItem('uidam_token_expires_at', now.toString());
+      sessionStorage.setItem('uidam_access_token', 'token');
 
       expect(authService.isTokenExpired()).toBe(true);
       expect(authService.isAuthenticated()).toBe(false);
     });
 
     it('should handle invalid expiration time string', () => {
-      localStorage.setItem('uidam_token_expires_at', 'invalid');
-      localStorage.setItem('uidam_access_token', 'token');
+      sessionStorage.setItem('uidam_token_expires_at', 'invalid');
+      sessionStorage.setItem('uidam_access_token', 'token');
 
       // parseInt('invalid') returns NaN, NaN >= Date.now() is false
       expect(authService.isTokenExpired()).toBe(false);
     });
 
     it('should handle empty token storage', () => {
-      localStorage.setItem('uidam_access_token', '');
+      sessionStorage.setItem('uidam_access_token', '');
 
       expect(authService.getStoredToken()).toBe('');
       expect(authService.isAuthenticated()).toBe(false);
     });
 
     it('should return no scopes when scopes string is empty', () => {
-      localStorage.setItem('uidam_token_scopes', '');
+      sessionStorage.setItem('uidam_token_scopes', '');
 
       const scopes = authService.getStoredScopes();
       expect(scopes).toEqual([]);
@@ -1496,17 +1484,17 @@ describe('AuthService', () => {
       expect(state.length).toBeGreaterThan(40);
     });
 
-    it('should store state in both session and local storage', () => {
+    it('should store generated state only in this tab', () => {
       const state = (authService as any).generateState();
 
       expect(sessionStorage.getItem('oauth_state')).toBe(state);
-      expect(localStorage.getItem('oauth_state')).toBe(state);
+      expect(localStorage.getItem('oauth_state')).toBeNull();
     });
 
     it('should store debug info with timestamp and URL', () => {
       (authService as any).generateState();
 
-      const debugInfo = localStorage.getItem('oauth_state_debug');
+      const debugInfo = sessionStorage.getItem('oauth_state_debug');
       expect(debugInfo).toBeTruthy();
 
       const parsed = JSON.parse(debugInfo!);

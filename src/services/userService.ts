@@ -183,12 +183,12 @@ export interface UserAttributeValue {
  */
 export class UserService {
   /**
-   * Decodes the JWT token from localStorage and extracts the user_id claim.
+   * Decodes the JWT token from sessionStorage and extracts the user_id claim.
    * @returns {string | null} The user ID from the token, or null if it cannot be extracted
-   * @throws {Error} If no authentication token is found in localStorage
+   * @throws {Error} If no authentication token is found in sessionStorage
    */
   private static extractUserIdFromToken(): string | null {
-    const token = localStorage.getItem('uidam_admin_token');
+    const token = sessionStorage.getItem('uidam_admin_token');
     if (!token) {
       throw new Error('Authentication token not found');
     }

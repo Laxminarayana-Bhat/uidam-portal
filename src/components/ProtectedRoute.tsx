@@ -41,9 +41,9 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
         return;
       }
 
-      // Check if there's a token in localStorage
-      const token = localStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
-      const refreshToken = localStorage.getItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
+      // Check if there's a token in sessionStorage
+      const token = sessionStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
+      const refreshToken = sessionStorage.getItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
 
       if (!token || !refreshToken) {
         // No tokens at all, redirect to login
@@ -61,9 +61,9 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
             console.log('ProtectedRoute: Token refreshed successfully');
             
             // Update Redux state with refreshed token
-            const userProfile = localStorage.getItem('uidam_user_profile');
-            const newRefreshToken = localStorage.getItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
-            const expiresAt = localStorage.getItem('uidam_token_expires_at');
+            const userProfile = sessionStorage.getItem('uidam_user_profile');
+            const newRefreshToken = sessionStorage.getItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
+            const expiresAt = sessionStorage.getItem('uidam_token_expires_at');
             
             if (userProfile && newRefreshToken && expiresAt) {
               dispatch(loginSuccess({
@@ -90,8 +90,8 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
       } else {
         // Token exists and is valid, but Redux state not initialized
         // This can happen if page was refreshed
-        const userProfile = localStorage.getItem('uidam_user_profile');
-        const expiresAt = localStorage.getItem('uidam_token_expires_at');
+        const userProfile = sessionStorage.getItem('uidam_user_profile');
+        const expiresAt = sessionStorage.getItem('uidam_token_expires_at');
         
         if (userProfile && expiresAt) {
           dispatch(loginSuccess({

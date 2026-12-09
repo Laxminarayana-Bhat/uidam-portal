@@ -50,7 +50,7 @@ describe('AuthCallback Component', () => {
     });
     mockNavigate.mockClear();
     mockSearchParams.forEach((_, key) => mockSearchParams.delete(key));
-    localStorage.setItem('uidam_tenant_id', 'sdp');
+    sessionStorage.setItem('uidam_tenant_id', 'sdp');
     
     store = configureStore({
       reducer: {
@@ -65,7 +65,7 @@ describe('AuthCallback Component', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
-    localStorage.removeItem('uidam_tenant_id');
+    sessionStorage.removeItem('uidam_tenant_id');
   });
 
   const renderComponent = () => {

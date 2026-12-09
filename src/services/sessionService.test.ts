@@ -27,6 +27,8 @@ jest.mock('@config/runtimeConfig', () => ({
 }));
 
 import { SessionService } from './sessionService';
+import { authService } from './auth.service';
+import { getApiHeaders } from './apiUtils';
 
 const BASE_URL = 'https://localhost:9443'; // Service always uses full auth server URL directly
 const SELF_TOKENS_PATH = '/sdp/self/tokens';
@@ -36,8 +38,8 @@ const MOCK_TOKEN = 'mock-bearer-token';
 // Set up global fetch mock at module level (same pattern as userService.test.ts)
 global.fetch = jest.fn();
 
-// Mock localStorage using the same closure pattern as userService.test.ts
-const mockLocalStorage = (() => {
+// Mock sessionStorage using the same closure pattern as userService.test.ts
+const createSessionStorage = () => {
   let store: Record<string, string> = {};
   return {
     getItem: (key: string) => store[key] || null,
@@ -45,8 +47,9 @@ const mockLocalStorage = (() => {
     removeItem: (key: string) => { delete store[key]; },
     clear: () => { store = {}; },
   };
-})();
-Object.defineProperty(window, 'localStorage', { value: mockLocalStorage, configurable: true });
+};
+const mockSessionStorage = createSessionStorage();
+Object.defineProperty(window, 'sessionStorage', { value: mockSessionStorage, configurable: true });
 
 // Raw API shapes (what the backend actually returns)
 const mockRawSelfResponse = {
@@ -123,15 +126,62 @@ const mockAdminSessionsResponse: SessionsResponse = {
 describe('SessionService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockLocalStorage.setItem('uidam_admin_token', MOCK_TOKEN);
+    mockSessionStorage.setItem('uidam_admin_token', MOCK_TOKEN);
   });
 
   afterEach(() => {
-    mockLocalStorage.clear();
+    Object.defineProperty(window, 'sessionStorage', { value: mockSessionStorage, configurable: true });
+    mockSessionStorage.clear();
+    localStorage.clear();
+  });
+
+  it('keeps ECSP and SDV tenant requests, tokens and logout isolated between tabs', async () => {
+    const ecspTab = createSessionStorage();
+    const sdvTab = createSessionStorage();
+    const activateTab = (storage: ReturnType<typeof createSessionStorage>) => {
+      Object.defineProperty(window, 'sessionStorage', { value: storage, configurable: true });
+    };
+    ecspTab.setItem('uidam_tenant_id', 'ecsp');
+    ecspTab.setItem('uidam_admin_token', 'ecsp-token');
+    ecspTab.setItem('uidam_admin_refresh_token', 'ecsp-refresh');
+    ecspTab.setItem('uidam_token_scopes', 'ViewUsers');
+    sdvTab.setItem('uidam_tenant_id', 'sdv');
+    sdvTab.setItem('uidam_admin_token', 'sdv-token');
+    sdvTab.setItem('uidam_admin_refresh_token', 'sdv-refresh');
+    sdvTab.setItem('uidam_token_scopes', 'ManageUsers');
+    // Stale shared credentials must not be used by either tab.
+    localStorage.setItem('uidam_tenant_id', 'other-tenant');
+    localStorage.setItem('uidam_admin_token', 'other-token');
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true, status: 200, json: async () => mockRawSelfResponse,
+    });
+
+    activateTab(ecspTab);
+    await SessionService.getActiveSessions();
+    expect(getApiHeaders()).toMatchObject({ Authorization: 'Bearer ecsp-token' });
+    activateTab(sdvTab);
+    await SessionService.getActiveSessions();
+    expect(getApiHeaders()).toMatchObject({ Authorization: 'Bearer sdv-token' });
+    expect(authService.getStoredScopes()).toEqual(['ManageUsers']);
+    authService.clearStoredTokens();
+
+    activateTab(ecspTab);
+    await SessionService.getActiveSessions();
+    expect(authService.getStoredToken()).toBe('ecsp-token');
+    expect(authService.getStoredRefreshToken()).toBe('ecsp-refresh');
+    expect(authService.getStoredScopes()).toEqual(['ViewUsers']);
+    expect(sdvTab.getItem('uidam_admin_token')).toBeNull();
+    expect((global.fetch as jest.Mock).mock.calls.map(([url, options]) => [
+      url, options.headers.Authorization,
+    ])).toEqual([
+      [`${BASE_URL}/ecsp/self/tokens/active`, 'Bearer ecsp-token'],
+      [`${BASE_URL}/sdv/self/tokens/active`, 'Bearer sdv-token'],
+      [`${BASE_URL}/ecsp/self/tokens/active`, 'Bearer ecsp-token'],
+    ]);
   });
 
   it('should use the selected tenant for all self and admin session endpoints', async () => {
-    mockLocalStorage.setItem('uidam_tenant_id', 'new-tenant');
+    mockSessionStorage.setItem('uidam_tenant_id', 'new-tenant');
     (global.fetch as jest.Mock).mockResolvedValue({
       ok: true,
       status: 200,

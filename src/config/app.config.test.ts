@@ -37,12 +37,12 @@ describe('app.config', () => {
   };
 
   beforeEach(() => {
-    localStorage.removeItem('uidam_tenant_id');
+    sessionStorage.removeItem('uidam_tenant_id');
     (runtimeConfig.getConfig as jest.Mock).mockReturnValue(mockConfig);
   });
 
   afterEach(() => {
-    localStorage.removeItem('uidam_tenant_id');
+    sessionStorage.removeItem('uidam_tenant_id');
   });
 
   describe('FEATURE_FLAGS', () => {
@@ -137,10 +137,10 @@ describe('app.config', () => {
         ...mockConfig,
         REACT_APP_SESSION_API_PREFIX: '/ecsp',
       });
-      localStorage.setItem('uidam_tenant_id', 'sdp');
+      sessionStorage.setItem('uidam_tenant_id', 'sdp');
       expect(API_CONFIG.SESSION_API_PREFIX).toBe('/sdp');
 
-      localStorage.setItem('uidam_tenant_id', 'new-tenant');
+      sessionStorage.setItem('uidam_tenant_id', 'new-tenant');
       expect(API_CONFIG.SESSION_API_PREFIX).toBe('/new-tenant');
     });
 

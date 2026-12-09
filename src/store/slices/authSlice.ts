@@ -27,13 +27,13 @@ interface AuthState {
   error: string | null;
 }
 
-// Initialize state from localStorage
+// Initialize state from sessionStorage
 const getInitialState = (): AuthState => {
   try {
-    const token = localStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
-    const refreshToken = localStorage.getItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
-    const userProfile = localStorage.getItem('uidam_user_profile');
-    const expirationTime = localStorage.getItem('uidam_token_expires_at');
+    const token = sessionStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
+    const refreshToken = sessionStorage.getItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
+    const userProfile = sessionStorage.getItem('uidam_user_profile');
+    const expirationTime = sessionStorage.getItem('uidam_token_expires_at');
 
     if (token && refreshToken && userProfile && expirationTime) {
       // Check if token is not expired
@@ -55,7 +55,7 @@ const getInitialState = (): AuthState => {
       }
     }
   } catch (error) {
-    console.warn('Failed to initialize auth state from localStorage:', error);
+    console.warn('Failed to initialize auth state from sessionStorage:', error);
   }
 
   return {
@@ -98,11 +98,11 @@ export const authSlice = createSlice({
       state.isLoading = false;
       state.error = null;
       
-      // Clear localStorage
-      localStorage.removeItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
-      localStorage.removeItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
-      localStorage.removeItem('uidam_token_expires_at');
-      localStorage.removeItem('uidam_user_profile');
+      // Clear sessionStorage
+      sessionStorage.removeItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
+      sessionStorage.removeItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
+      sessionStorage.removeItem('uidam_token_expires_at');
+      sessionStorage.removeItem('uidam_user_profile');
     },
     updateUser: (state, action: PayloadAction<AuthUser>) => {
       state.user = action.payload;

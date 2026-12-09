@@ -64,7 +64,7 @@ const ChangePassword = React.lazy(() => import('@features/auth/ChangePassword'))
 // Falls back to /login if no tenant is stored or the user has no matching scopes.
 const DefaultRedirect: React.FC = () => {
   const { hasAnyScope } = useScopes();
-  const tenantId = localStorage.getItem(TENANT_ID_STORAGE_KEY) ?? '';
+  const tenantId = sessionStorage.getItem(TENANT_ID_STORAGE_KEY) ?? '';
   if (!tenantId) return <Navigate to="/login" replace />;
   const first = getNavItems(tenantId).find(
     item => item.feature && (item.requiredScopes.length === 0 || hasAnyScope(...item.requiredScopes))

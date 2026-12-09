@@ -42,7 +42,7 @@ export const API_CONFIG = {
   // Read the persisted tenant on each request, including after OAuth redirects/reloads.
   // Deployment configuration is only a fallback before a tenant has been selected.
   get SESSION_API_PREFIX() {
-    const tenantId = localStorage.getItem('uidam_tenant_id')?.trim().toLowerCase();
+    const tenantId = sessionStorage.getItem('uidam_tenant_id')?.trim().toLowerCase();
     return tenantId ? `/${tenantId}` : getConfig().REACT_APP_SESSION_API_PREFIX || '';
   },
   get API_BASE_URL() {

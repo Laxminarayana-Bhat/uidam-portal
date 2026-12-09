@@ -70,14 +70,13 @@ export class AuthService {
 
   /**
    * Generate random state for CSRF protection
-   * NOSONAR - localStorage/sessionStorage required for OAuth2 state management
-   * @returns {string} A random state string stored in session and local storage
+   * NOSONAR - sessionStorage required for tab-scoped OAuth2 state management
+   * @returns {string} A random state string stored in this tab
    */
   private generateState(): string {
     const state = this.generateCodeVerifier();
     sessionStorage.setItem('oauth_state', state);
-    localStorage.setItem('oauth_state', state);
-    localStorage.setItem('oauth_state_debug', JSON.stringify({
+    sessionStorage.setItem('oauth_state_debug', JSON.stringify({
       timestamp: new Date().toISOString(),
       url: window.location.href
     }));
@@ -202,36 +201,28 @@ export class AuthService {
       
       // Verify state parameter (CSRF protection)
       const storedStateSession = sessionStorage.getItem('oauth_state');
-      const storedStateLocal = localStorage.getItem('oauth_state');
-      const debugInfo = localStorage.getItem('oauth_state_debug');
+      const debugInfo = sessionStorage.getItem('oauth_state_debug');
       
       console.log('State verification - detailed debug:', {
         receivedState: state,
         storedInSession: storedStateSession,
-        storedInLocal: storedStateLocal,
         debugInfo: debugInfo ? JSON.parse(debugInfo) : null,
         currentUrl: window.location.href,
-        allSessionStorage: { ...sessionStorage },
-        allLocalStorage: { ...localStorage }
+        allSessionStorage: { ...sessionStorage }
       });
       
-      const storedState = storedStateSession ?? storedStateLocal;
+      const storedState = storedStateSession;
       
       if (state !== storedState) {
         console.error('State mismatch - DETAILED ERROR:', { 
           received: state,
           expected: storedState,
           storedInSession: storedStateSession,
-          storedInLocal: storedStateLocal,
-          bothMatch: storedStateSession === storedStateLocal,
           debugData: debugInfo
         });
         
-        // Let's try to be more permissive for debugging
         if (!storedState) {
-          console.warn('No stored state found, but continuing for debugging...');
-          // For now, let's skip state validation to test the rest of the flow
-          // throw new Error('No stored state found - possible session issue');
+          throw new Error('No stored state found in this tab. Please sign in again.');
         } else {
           throw new Error(`State mismatch: expected '${storedState}' but got '${state}'`);
         }
@@ -239,8 +230,7 @@ export class AuthService {
       
       // Clean up stored state
       sessionStorage.removeItem('oauth_state');
-      localStorage.removeItem('oauth_state');
-      localStorage.removeItem('oauth_state_debug');
+      sessionStorage.removeItem('oauth_state_debug');
 
       console.log('State verification passed, starting token exchange...');
       
@@ -558,31 +548,31 @@ export class AuthService {
   }
 
   /**
-   * Store tokens in localStorage
+   * Store tokens in sessionStorage
    * @param {TokenResponse} tokens - The token response containing access and refresh tokens
    * @returns {void}
    */
   private storeTokens(tokens: TokenResponse): void {
-    localStorage.setItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY, tokens.access_token);
-    localStorage.setItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY, tokens.refresh_token);
+    sessionStorage.setItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY, tokens.access_token);
+    sessionStorage.setItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY, tokens.refresh_token);
     
     // Only the JWT `scopes` claim grants user permissions, not OAuth client scopes.
     const claims = this.decodeJwtPayload(tokens.access_token);
     const scopeValue = this.getEffectiveScopes(claims.scopes).join(' ');
-    localStorage.setItem('uidam_token_scopes', scopeValue);
+    sessionStorage.setItem('uidam_token_scopes', scopeValue);
     
     // Store expiration time
     const expirationTime = Date.now() + (tokens.expires_in * 1000);
-    localStorage.setItem('uidam_token_expires_at', expirationTime.toString());
+    sessionStorage.setItem('uidam_token_expires_at', expirationTime.toString());
   }
 
   /**
-   * Store user profile in localStorage
+   * Store user profile in sessionStorage
    * @param {AuthUser} userProfile - The user profile to store
    * @returns {void}
    */
   private storeUserProfile(userProfile: AuthUser): void {
-    localStorage.setItem('uidam_user_profile', JSON.stringify(userProfile));
+    sessionStorage.setItem('uidam_user_profile', JSON.stringify(userProfile));
   }
 
   /**
@@ -590,7 +580,7 @@ export class AuthService {
    * @returns {string | null} The stored access token or null if not found
    */
   public getStoredToken(): string | null {
-    return localStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
+    return sessionStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
   }
 
   /**
@@ -598,7 +588,7 @@ export class AuthService {
    * @returns {string[]} Array of scope strings from stored token
    */
   public getStoredScopes(): string[] {
-    const scopes = localStorage.getItem('uidam_token_scopes');
+    const scopes = sessionStorage.getItem('uidam_token_scopes');
     return scopes ? scopes.split(/\s+/).filter(Boolean) : [];
   }
 
@@ -607,7 +597,7 @@ export class AuthService {
    * @returns {string | null} The stored refresh token or null if not found
    */
   public getStoredRefreshToken(): string | null {
-    return localStorage.getItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
+    return sessionStorage.getItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
   }
 
   /**
@@ -615,7 +605,7 @@ export class AuthService {
    * @returns {boolean} True if token is expired or not found, false otherwise
    */
   public isTokenExpired(): boolean {
-    const expirationTime = localStorage.getItem('uidam_token_expires_at');
+    const expirationTime = sessionStorage.getItem('uidam_token_expires_at');
     if (!expirationTime) return true;
     
     return Date.now() >= parseInt(expirationTime);
@@ -626,11 +616,11 @@ export class AuthService {
    * @returns {void}
    */
   public clearStoredTokens(): void {
-    localStorage.removeItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
-    localStorage.removeItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
-    localStorage.removeItem('uidam_token_expires_at');
-    localStorage.removeItem('uidam_token_scopes');
-    localStorage.removeItem('uidam_user_profile');
+    sessionStorage.removeItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem('uidam_token_expires_at');
+    sessionStorage.removeItem('uidam_token_scopes');
+    sessionStorage.removeItem('uidam_user_profile');
   }
 
   /**

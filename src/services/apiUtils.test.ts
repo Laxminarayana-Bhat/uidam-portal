@@ -27,8 +27,8 @@ import { handleTokenRefresh, shouldRefreshToken } from '@/utils/tokenManager';
 const mockShouldRefreshToken = shouldRefreshToken as jest.Mock;
 const mockHandleTokenRefresh = handleTokenRefresh as jest.Mock;
 
-// Mock localStorage
-const localStorageMock = (() => {
+// Mock sessionStorage
+const sessionStorageMock = (() => {
   let store: Record<string, string> = {};
   return {
     getItem: (key: string) => store[key] || null,
@@ -38,8 +38,8 @@ const localStorageMock = (() => {
   };
 })();
 
-Object.defineProperty(window, 'localStorage', {
-  value: localStorageMock
+Object.defineProperty(window, 'sessionStorage', {
+  value: sessionStorageMock
 });
 
 // Mock crypto.randomUUID to return consistent value
@@ -47,7 +47,7 @@ const originalRandomUUID = crypto.randomUUID;
 
 describe('apiUtils', () => {
   beforeEach(() => {
-    localStorageMock.clear();
+    sessionStorageMock.clear();
     global.fetch = jest.fn();
     // Mock crypto.randomUUID to return consistent test UUID
     crypto.randomUUID = jest.fn(() => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee') as typeof crypto.randomUUID;
@@ -156,7 +156,7 @@ describe('apiUtils', () => {
     });
 
     it('should include Authorization header when token exists', () => {
-      localStorageMock.setItem('uidam_admin_token', 'test-token-123');
+      sessionStorageMock.setItem('uidam_admin_token', 'test-token-123');
       
       const headers = getApiHeaders();
       
@@ -169,7 +169,7 @@ describe('apiUtils', () => {
     });
 
     it('should not include Authorization header when token is null', () => {
-      localStorageMock.removeItem('uidam_admin_token');
+      sessionStorageMock.removeItem('uidam_admin_token');
       
       const headers = getApiHeaders();
       
@@ -272,7 +272,7 @@ describe('apiUtils', () => {
     });
 
     it('should include Authorization header when token is present', async () => {
-      localStorageMock.setItem('uidam_admin_token', 'auth-token');
+      sessionStorageMock.setItem('uidam_admin_token', 'auth-token');
       
       const mockResponse = {
         ok: true,
@@ -308,7 +308,7 @@ describe('apiUtils', () => {
       // Build a minimal JWT with user_id claim
       const payload = btoa(JSON.stringify({ user_id: 'uid-42', sub: 'testuser' }));
       const fakeJwt = `header.${payload}.signature`;
-      localStorageMock.setItem('uidam_admin_token', fakeJwt);
+      sessionStorageMock.setItem('uidam_admin_token', fakeJwt);
 
       const headers = getApiHeaders() as Record<string, string>;
 
@@ -318,7 +318,7 @@ describe('apiUtils', () => {
     it('falls back to userId claim when user_id is absent', () => {
       const payload = btoa(JSON.stringify({ userId: 'uid-99' }));
       const fakeJwt = `header.${payload}.signature`;
-      localStorageMock.setItem('uidam_admin_token', fakeJwt);
+      sessionStorageMock.setItem('uidam_admin_token', fakeJwt);
 
       const headers = getApiHeaders() as Record<string, string>;
 
@@ -328,7 +328,7 @@ describe('apiUtils', () => {
     it('does not add user-id header when JWT has no id claim', () => {
       const payload = btoa(JSON.stringify({ name: 'John' }));
       const fakeJwt = `header.${payload}.signature`;
-      localStorageMock.setItem('uidam_admin_token', fakeJwt);
+      sessionStorageMock.setItem('uidam_admin_token', fakeJwt);
 
       const headers = getApiHeaders() as Record<string, string>;
 
@@ -336,7 +336,7 @@ describe('apiUtils', () => {
     });
 
     it('proceeds without user-id when JWT is malformed', () => {
-      localStorageMock.setItem('uidam_admin_token', 'not-a-valid-jwt');
+      sessionStorageMock.setItem('uidam_admin_token', 'not-a-valid-jwt');
       // Should not throw
       expect(() => getApiHeaders()).not.toThrow();
     });
@@ -459,14 +459,14 @@ describe('apiUtils', () => {
     const { getTenantIdFromToken } = require('./apiUtils');
 
     it('returns null when no token is stored', () => {
-      localStorageMock.clear();
+      sessionStorageMock.clear();
       expect(getTenantIdFromToken()).toBeNull();
     });
 
     it('returns tenantId field from JWT payload', () => {
       const payload = { sub: 'user-1', tenantId: 'tenant-xyz' };
       const token = `hdr.${btoa(JSON.stringify(payload))}.sig`;
-      localStorageMock.setItem('uidam_admin_token', token);
+      sessionStorageMock.setItem('uidam_admin_token', token);
 
       expect(getTenantIdFromToken()).toBe('tenant-xyz');
     });
@@ -474,7 +474,7 @@ describe('apiUtils', () => {
     it('returns tenant_id field when tenantId is absent', () => {
       const payload = { sub: 'user-1', tenant_id: 'tid-123' };
       const token = `hdr.${btoa(JSON.stringify(payload))}.sig`;
-      localStorageMock.setItem('uidam_admin_token', token);
+      sessionStorageMock.setItem('uidam_admin_token', token);
 
       expect(getTenantIdFromToken()).toBe('tid-123');
     });
@@ -482,7 +482,7 @@ describe('apiUtils', () => {
     it('returns null when neither tenantId nor tenant_id is present', () => {
       const payload = { sub: 'user-1' };
       const token = `hdr.${btoa(JSON.stringify(payload))}.sig`;
-      localStorageMock.setItem('uidam_admin_token', token);
+      sessionStorageMock.setItem('uidam_admin_token', token);
 
       expect(getTenantIdFromToken()).toBeNull();
     });

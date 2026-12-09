@@ -58,12 +58,12 @@ interface RawTokensResponse {
  */
 export class SessionService {
   /**
-   * Returns the stored access token from localStorage (same key as ApiClient).
+   * Returns the stored access token from sessionStorage (same key as ApiClient).
    * @returns {string | null} The stored access token or null
    */
   private static getToken(): string | null {
-    // NOSONAR - localStorage required for OAuth2 token storage (industry standard)
-    return localStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
+    // NOSONAR - sessionStorage required for OAuth2 token storage (industry standard)
+    return sessionStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
   }
 
   /**
@@ -105,10 +105,10 @@ export class SessionService {
       // Clear all local credentials immediately and force a re-login so the
       // browser reflects the revocation without waiting for the next full page load.
       if (response.status === 401) {
-        localStorage.removeItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
-        localStorage.removeItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
-        localStorage.removeItem('uidam_token_expires_at');
-        localStorage.removeItem('uidam_user_profile');
+        sessionStorage.removeItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
+        sessionStorage.removeItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
+        sessionStorage.removeItem('uidam_token_expires_at');
+        sessionStorage.removeItem('uidam_user_profile');
         window.location.href = '/login';
       }
 

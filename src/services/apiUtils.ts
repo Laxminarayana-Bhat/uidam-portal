@@ -52,12 +52,12 @@ export async function handleApiResponse<T>(response: Response, context: string =
 
 /**
  * Get common headers for API requests
- * Automatically includes Authorization header if token is present in localStorage
+ * Automatically includes Authorization header if token is present in sessionStorage
  * @returns Headers object ready for fetch requests
  */
 export function getApiHeaders(): HeadersInit {
-  // Get token from localStorage (set by auth.service.ts after successful login)
-  const token = localStorage.getItem('uidam_admin_token');
+  // Get token from sessionStorage (set by auth.service.ts after successful login)
+  const token = sessionStorage.getItem('uidam_admin_token');
   
   // Generate correlation ID for request tracking
   const correlationId = crypto.randomUUID();
@@ -265,7 +265,7 @@ export function decodeJwtToken(token: string): Record<string, unknown> | null {
  */
 export function getTenantIdFromToken(): string | null {
   try {
-    const token = localStorage.getItem('uidam_admin_token');
+    const token = sessionStorage.getItem('uidam_admin_token');
     if (!token) return null;
     
     const payload = decodeJwtToken(token);
