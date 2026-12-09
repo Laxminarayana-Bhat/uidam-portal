@@ -19,7 +19,7 @@ import { authService } from '@/services/auth.service';
 
 /**
  * Hook to read token scopes and check access.
- * Scopes come from the stored token via authService (localStorage key: uidam_token_scopes).
+ * Scopes come from the stored token via authService (sessionStorage key: uidam_token_scopes).
  *
  * Usage:
  *   const { hasScope, hasAnyScope } = useScopes();

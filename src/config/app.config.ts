@@ -39,10 +39,11 @@ export const API_CONFIG = {
   get AUTH_SERVER_URL() {
     return getConfig().REACT_APP_UIDAM_AUTH_SERVER_URL;
   },
-  // Tenant path prefix for OAuth2 endpoints (e.g. "/sdp" when multitenancy is enabled).
-  // Reuses REACT_APP_SESSION_API_PREFIX — same prefix used by the session service.
+  // Read the persisted tenant on each request, including after OAuth redirects/reloads.
+  // Deployment configuration is only a fallback before a tenant has been selected.
   get SESSION_API_PREFIX() {
-    return getConfig().REACT_APP_SESSION_API_PREFIX || '';
+    const tenantId = sessionStorage.getItem('uidam_tenant_id')?.trim().toLowerCase();
+    return tenantId ? `/${tenantId}` : getConfig().REACT_APP_SESSION_API_PREFIX || '';
   },
   get API_BASE_URL() {
     // Use empty string for relative URLs (Vite proxy) when not configured

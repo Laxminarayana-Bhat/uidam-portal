@@ -133,6 +133,19 @@ const renderWithProviders = (
   return { store, ...render(ui, { wrapper: Wrapper, ...renderOptions }) };
 };
 
+it('does not log out this tab when another tab removes shared credentials', () => {
+  const { store } = renderWithProviders(<Layout><div /></Layout>);
+  act(() => {
+    window.dispatchEvent(new StorageEvent('storage', {
+      key: 'uidam_admin_token',
+      newValue: null,
+      storageArea: localStorage,
+    }));
+  });
+  expect(store.getState().auth.isAuthenticated).toBe(true);
+  expect(mockNavigate).not.toHaveBeenCalledWith('/login');
+});
+
 describe('Layout', () => {
   beforeEach(() => {
     jest.clearAllMocks();

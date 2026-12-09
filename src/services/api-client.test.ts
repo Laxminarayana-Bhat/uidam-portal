@@ -66,7 +66,7 @@ describe('api-client', () => {
   let mockAxiosInstance: jest.Mocked<AxiosInstance>;
 
   beforeEach(() => {
-    localStorage.clear();
+    sessionStorage.clear();
     jest.clearAllMocks();
     
     // Reset mock axios instance
@@ -113,27 +113,27 @@ describe('api-client', () => {
     const mockToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMTIzIiwidGVuYW50SWQiOiJ0ZW5hbnQxIiwic2NvcGVzIjpbInJlYWQiLCJ3cml0ZSJdfQ.signature';
     const mockRefreshToken = 'refresh_token_123';
 
-    it('should store auth token in localStorage', () => {
+    it('should store auth token in sessionStorage', () => {
       userManagementApi.setAuthToken(mockToken);
       
-      expect(localStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY)).toBe(mockToken);
+      expect(sessionStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY)).toBe(mockToken);
     });
 
-    it('should clear auth token from localStorage', () => {
-      localStorage.setItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY, mockToken);
-      localStorage.setItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY, mockRefreshToken);
+    it('should clear auth token from sessionStorage', () => {
+      sessionStorage.setItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY, mockToken);
+      sessionStorage.setItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY, mockRefreshToken);
       
       userManagementApi.clearAuthToken();
       
-      expect(localStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY)).toBeNull();
-      expect(localStorage.getItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY)).toBeNull();
+      expect(sessionStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY)).toBeNull();
+      expect(sessionStorage.getItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY)).toBeNull();
     });
 
-    it('should retrieve token from localStorage', () => {
-      localStorage.setItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY, mockToken);
+    it('should retrieve token from sessionStorage', () => {
+      sessionStorage.setItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY, mockToken);
       
       // Token should be retrieved during requests (tested via interceptor)
-      expect(localStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY)).toBe(mockToken);
+      expect(sessionStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY)).toBe(mockToken);
     });
   });
 
@@ -240,7 +240,7 @@ describe('api-client', () => {
 
     it('should add Authorization header when token exists', () => {
       const mockToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMTIzIiwidGVuYW50SWQiOiJ0ZW5hbnQxIn0.sig';
-      localStorage.setItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY, mockToken);
+      sessionStorage.setItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY, mockToken);
       
       new ApiClient('https://test.api.com');
       
@@ -254,7 +254,7 @@ describe('api-client', () => {
 
     it('should extract user-id from JWT token and add as header', () => {
       const mockToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMTIzIiwidGVuYW50SWQiOiJ0ZW5hbnQxIn0.sig';
-      localStorage.setItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY, mockToken);
+      sessionStorage.setItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY, mockToken);
       
       new ApiClient('https://test.api.com');
       
@@ -268,7 +268,7 @@ describe('api-client', () => {
 
     it('should handle invalid JWT token gracefully', () => {
       const invalidToken = 'invalid.token.here';
-      localStorage.setItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY, invalidToken);
+      sessionStorage.setItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY, invalidToken);
       
       new ApiClient('https://test.api.com');
       
@@ -341,6 +341,29 @@ describe('api-client', () => {
     it.skip('should handle 401 errors with refresh token', async () => {
       // Skip this test - interceptor error handling needs investigation
       expect(true).toBe(true);
+    });
+
+    it('should refresh tokens using the persisted tenant prefix and retry the request', async () => {
+      const retryRequest = Object.assign(
+        jest.fn().mockResolvedValue({ data: { success: true } }),
+        mockAxiosInstance
+      );
+      mockAxios.create.mockReturnValueOnce(retryRequest);
+      mockAxios.post.mockResolvedValueOnce({ data: { access_token: 'new-token' } });
+      sessionStorage.setItem('uidam_tenant_id', 'new-tenant');
+      sessionStorage.setItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY, 'refresh-token');
+      new ApiClient('https://test.api.com');
+      const errorHandler = (mockAxiosInstance.interceptors.response.use as jest.Mock).mock.calls[0][1];
+      const originalRequest = { headers: {} };
+
+      await errorHandler({ response: { status: 401 }, config: originalRequest });
+
+      expect(mockAxios.post).toHaveBeenCalledWith(
+        'https://auth.example.com/new-tenant/oauth2/token',
+        expect.objectContaining({ grant_type: 'refresh_token', refresh_token: 'refresh-token' })
+      );
+      expect(retryRequest).toHaveBeenCalledWith(originalRequest);
+      expect(sessionStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY)).toBe('new-token');
     });
 
     it('should not retry 401 errors twice', async () => {

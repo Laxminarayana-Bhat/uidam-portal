@@ -156,6 +156,17 @@ npm run type-check
 
 ## Usage
 
+Enter the Tenant ID on the login page (for example, `SDP`). After validation,
+the portal stores the trimmed, lowercase value as `uidam_tenant_id` in sessionStorage.
+OAuth2 and session API requests use this value as their path prefix (for example,
+`/sdp`), including after OAuth redirects and page reloads. New tenants do not
+require a chart/configuration change for this prefix.
+`REACT_APP_SESSION_API_PREFIX` is only a fallback when no tenant has been selected.
+Tenant selection, tokens, profile, scopes, and OAuth state are isolated per tab.
+Signing in or out in one tab does not change another tab's tenant or credentials.
+Closing a tab ends its local login session; existing localStorage logins require
+signing in again after this change.
+
 UI permissions use only the access token's `scopes` array of user permissions.
 Missing, empty, or malformed user scopes grant no permissions; OAuth client
 `scope` values and configured requested scopes are not permission fallbacks.

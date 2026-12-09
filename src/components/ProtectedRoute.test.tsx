@@ -56,16 +56,16 @@ jest.mock('react-router-dom', () => ({
 describe('ProtectedRoute', () => {
   beforeEach(() => {
     mockNavigate.mockClear();
-    // Clear localStorage to prevent state pollution from authSlice initialization
-    localStorage.clear();
+    // Clear sessionStorage to prevent state pollution from authSlice initialization
+    sessionStorage.clear();
   });
 
   const createMockStore = (isAuthenticated: boolean) => {
-    // Set up localStorage before creating the store since authSlice reads from it during initialization
+    // Set up sessionStorage before creating the store since authSlice reads from it during initialization
     if (isAuthenticated) {
-      localStorage.setItem('uidam_admin_token', 'test-token');
-      localStorage.setItem('uidam_admin_refresh_token', 'refresh-token');
-      localStorage.setItem('uidam_user_profile', JSON.stringify({
+      sessionStorage.setItem('uidam_admin_token', 'test-token');
+      sessionStorage.setItem('uidam_admin_refresh_token', 'refresh-token');
+      sessionStorage.setItem('uidam_user_profile', JSON.stringify({
         id: 'user-1',
         userName: 'testuser',
         email: 'test@example.com',
@@ -75,7 +75,7 @@ describe('ProtectedRoute', () => {
         scopes: ['read'],
         accounts: ['account1']
       }));
-      localStorage.setItem('uidam_token_expires_at', String(Date.now() + 3600000)); // 1 hour from now
+      sessionStorage.setItem('uidam_token_expires_at', String(Date.now() + 3600000)); // 1 hour from now
     }
     
     return configureStore({
@@ -348,9 +348,9 @@ describe('ProtectedRoute', () => {
     });
   });
 
-  // ─── Lines 56-109: scenarios that require tokens in localStorage ─────────
+  // ─── Lines 56-109: scenarios that require tokens in sessionStorage ─────────
 
-  describe('token in localStorage paths', () => {
+  describe('token in sessionStorage paths', () => {
     const createUnauthenticatedStore = () =>
       configureStore({
         reducer: { auth: authSlice.reducer, ui: uiSlice.reducer },
@@ -375,18 +375,18 @@ describe('ProtectedRoute', () => {
     beforeEach(() => {
       jest.clearAllMocks();
       // Provide token AND refreshToken so the early-return on line 49-53 is NOT hit
-      localStorage.setItem('uidam_admin_token', 'old-token');
-      localStorage.setItem('uidam_admin_refresh_token', 'old-refresh');
+      sessionStorage.setItem('uidam_admin_token', 'old-token');
+      sessionStorage.setItem('uidam_admin_refresh_token', 'old-refresh');
     });
 
     it('dispatches loginSuccess and renders children when refresh succeeds', async () => {
       // Also provide profile data so the if(userProfile && newRefreshToken && expiresAt) branch is hit
-      localStorage.setItem('uidam_user_profile', JSON.stringify({
+      sessionStorage.setItem('uidam_user_profile', JSON.stringify({
         id: 'user-1', userName: 'testuser', email: 'test@test.com',
         firstName: 'Test', lastName: 'User', status: 'ACTIVE',
         accounts: [], roles: [], scopes: [],
       }));
-      localStorage.setItem('uidam_token_expires_at', String(Date.now() + 3600000));
+      sessionStorage.setItem('uidam_token_expires_at', String(Date.now() + 3600000));
 
       mockShouldRefreshToken.mockReturnValue(true);
       mockHandleTokenRefresh.mockResolvedValue('new-access-token');
@@ -406,7 +406,7 @@ describe('ProtectedRoute', () => {
       await waitFor(() => expect(getByText('Protected Content')).toBeInTheDocument());
     });
 
-    it('redirects when refresh succeeds but userProfile is missing from localStorage', async () => {
+    it('redirects when refresh succeeds but userProfile is missing from sessionStorage', async () => {
       // No userProfile / expiresAt → falls through to setShouldRedirect(true)
       mockShouldRefreshToken.mockReturnValue(true);
       mockHandleTokenRefresh.mockResolvedValue('new-access-token');
@@ -426,14 +426,14 @@ describe('ProtectedRoute', () => {
       await waitFor(() => expect(getByTestId('navigate')).toBeInTheDocument());
     });
 
-    it('restores Redux state from localStorage (page-refresh scenario)', async () => {
+    it('restores Redux state from sessionStorage (page-refresh scenario)', async () => {
       // Token is valid (should not refresh), but Redux auth state is empty
-      localStorage.setItem('uidam_user_profile', JSON.stringify({
+      sessionStorage.setItem('uidam_user_profile', JSON.stringify({
         id: 'user-1', userName: 'testuser', email: 'test@test.com',
         firstName: 'Test', lastName: 'User', status: 'ACTIVE',
         accounts: [], roles: [], scopes: [],
       }));
-      localStorage.setItem('uidam_token_expires_at', String(Date.now() + 3600000));
+      sessionStorage.setItem('uidam_token_expires_at', String(Date.now() + 3600000));
 
       mockShouldRefreshToken.mockReturnValue(false);
 
@@ -452,7 +452,7 @@ describe('ProtectedRoute', () => {
       await waitFor(() => expect(getByText('Protected Content')).toBeInTheDocument());
     });
 
-    it('redirects when token valid but no userProfile in localStorage', async () => {
+    it('redirects when token valid but no userProfile in sessionStorage', async () => {
       // shouldRefreshToken=false, but no userProfile → store stays unauthenticated → redirect
       mockShouldRefreshToken.mockReturnValue(false);
 

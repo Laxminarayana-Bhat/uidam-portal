@@ -82,14 +82,14 @@ describe('Login', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     // Pre-seed tenant ID so the sign-in button is enabled and URLs are built correctly
-    localStorage.setItem('uidam_tenant_id', 'sdp');
+    sessionStorage.setItem('uidam_tenant_id', 'sdp');
     mockValidateTenant.mockResolvedValue(undefined);
     // Clear URL params
     window.history.pushState({}, '', '/login');
   });
 
   afterEach(() => {
-    localStorage.removeItem('uidam_tenant_id');
+    sessionStorage.removeItem('uidam_tenant_id');
   });
 
   describe('Rendering', () => {
@@ -123,6 +123,26 @@ describe('Login', () => {
   });
 
   describe('Login Flow', () => {
+    it('persists the normalized entered tenant before initiating OAuth login', async () => {
+      const store = createMockStore();
+      mockInitiateLogin.mockImplementationOnce(async () => {
+        expect(sessionStorage.getItem('uidam_tenant_id')).toBe('new-tenant');
+      });
+      renderLogin(store);
+
+      fireEvent.change(screen.getByRole('textbox', { name: 'Tenant ID' }), {
+        target: { value: ' NEW-TENANT ' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Sign In with UIDAM/i }));
+
+      await waitFor(() => {
+        expect(mockInitiateLogin).toHaveBeenCalledTimes(1);
+        expect(store.getState().auth.error).toBeNull();
+      });
+      expect(mockValidateTenant).toHaveBeenCalledWith('new-tenant');
+      expect(sessionStorage.getItem('uidam_tenant_id')).toBe('new-tenant');
+    });
+
     it('calls authService.initiateLogin when sign in button is clicked', async () => {
       const store = createMockStore();
       mockInitiateLogin.mockResolvedValueOnce(undefined);
@@ -287,7 +307,7 @@ describe('Login', () => {
     });
   });
 
-  describe('Cross-Tab Auth Sync', () => {
+  describe('Tab-isolated authentication', () => {
     it('redirects to dashboard immediately when already authenticated', () => {
       const store = createMockStore({ isAuthenticated: true });
       renderLogin(store);
@@ -302,7 +322,7 @@ describe('Login', () => {
       expect(mockNavigate).not.toHaveBeenCalled();
     });
 
-    it('redirects to dashboard when another tab logs in (storage event with new token)', async () => {
+    it('does not redirect when another tab logs in', async () => {
       const store = createMockStore();
       renderLogin(store);
 
@@ -316,7 +336,7 @@ describe('Login', () => {
         );
       });
 
-      expect(mockNavigate).toHaveBeenCalledWith('/uidam/sdp/dashboard', { replace: true });
+      expect(mockNavigate).not.toHaveBeenCalled();
     });
 
     it('does not redirect when another tab removes the token (logout event)', async () => {
@@ -328,7 +348,7 @@ describe('Login', () => {
           new StorageEvent('storage', {
             key: 'uidam_admin_token',
             newValue: null,
-            storageArea: localStorage,
+            storageArea: sessionStorage,
           })
         );
       });
@@ -345,7 +365,7 @@ describe('Login', () => {
           new StorageEvent('storage', {
             key: 'some_other_key',
             newValue: 'some-value',
-            storageArea: localStorage,
+            storageArea: sessionStorage,
           })
         );
       });

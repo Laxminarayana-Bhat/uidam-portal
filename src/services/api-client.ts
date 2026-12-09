@@ -152,40 +152,40 @@ class ApiClient {
   }
 
   /**
-   * Retrieves the stored authentication token from localStorage
+   * Retrieves the stored authentication token from sessionStorage
    * @private
    * @returns {string | null} The stored token or null if not found
    */
-  // NOSONAR - localStorage required for OAuth2 token storage (industry standard)
+  // NOSONAR - sessionStorage required for OAuth2 token storage (industry standard)
   private getStoredToken(): string | null {
-    return localStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
+    return sessionStorage.getItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
   }
 
   /**
-   * Retrieves the stored refresh token from localStorage
+   * Retrieves the stored refresh token from sessionStorage
    * @private
    * @returns {string | null} The stored refresh token or null if not found
    */
   private getStoredRefreshToken(): string | null {
-    return localStorage.getItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
+    return sessionStorage.getItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
   }
 
   /**
-   * Stores the authentication token in localStorage
+   * Stores the authentication token in sessionStorage
    * @private
    * @param {string} token - The authentication token to store
    */
   private setStoredToken(token: string): void {
-    localStorage.setItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY, token);
+    sessionStorage.setItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY, token);
   }
 
   /**
-   * Clears all stored tokens from localStorage
+   * Clears all stored tokens from sessionStorage
    * @private
    */
   private clearStoredTokens(): void {
-    localStorage.removeItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
-    localStorage.removeItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(OAUTH_CONFIG.TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(OAUTH_CONFIG.REFRESH_TOKEN_STORAGE_KEY);
   }
 
   /**
@@ -195,7 +195,7 @@ class ApiClient {
    * @returns {Promise<string>} A promise that resolves to the new access token
    */
   private async refreshAccessToken(refreshToken: string): Promise<string> {
-    const response = await axios.post(`${API_CONFIG.AUTH_SERVER_URL}/oauth2/token`, {
+    const response = await axios.post(`${API_CONFIG.AUTH_SERVER_URL}${API_CONFIG.SESSION_API_PREFIX}/oauth2/token`, {
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
       client_id: OAUTH_CONFIG.CLIENT_ID,

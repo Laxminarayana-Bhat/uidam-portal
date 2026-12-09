@@ -28,8 +28,8 @@ jest.mock('@config/runtimeConfig', () => ({
   loadConfig: jest.fn(),
 }));
 
-// Mock localStorage
-const localStorageMock = (() => {
+// Mock sessionStorage
+const sessionStorageMock = (() => {
   let store: Record<string, string> = {};
   return {
     getItem: (key: string) => store[key] || null,
@@ -39,8 +39,8 @@ const localStorageMock = (() => {
   };
 })();
 
-Object.defineProperty(window, 'localStorage', {
-  value: localStorageMock
+Object.defineProperty(window, 'sessionStorage', {
+  value: sessionStorageMock
 });
 
 // NOW import authSlice after mocks are set up
@@ -75,7 +75,7 @@ describe('authSlice', () => {
   });
 
   beforeEach(() => {
-    localStorageMock.clear();
+    sessionStorageMock.clear();
     store = configureStore({
       reducer: {
         auth: authSlice.reducer
@@ -95,14 +95,14 @@ describe('authSlice', () => {
     });
   });
 
-  it.skip('should initialize from localStorage if valid data exists', () => {
+  it.skip('should initialize from sessionStorage if valid data exists', () => {
     const futureTime = Date.now() + 3600000; // 1 hour in future
     const mockUser = createMockUser();
 
-    localStorageMock.setItem('uidam_admin_token', 'test-token');
-    localStorageMock.setItem('uidam_admin_refresh_token', 'test-refresh-token');
-    localStorageMock.setItem('uidam_user_profile', JSON.stringify(mockUser));
-    localStorageMock.setItem('uidam_token_expires_at', futureTime.toString());
+    sessionStorageMock.setItem('uidam_admin_token', 'test-token');
+    sessionStorageMock.setItem('uidam_admin_refresh_token', 'test-refresh-token');
+    sessionStorageMock.setItem('uidam_user_profile', JSON.stringify(mockUser));
+    sessionStorageMock.setItem('uidam_token_expires_at', futureTime.toString());
 
     // Create new store to trigger initialization
     const newStore = configureStore({
@@ -119,14 +119,14 @@ describe('authSlice', () => {
     expect(state.tokens?.refreshToken).toBe('test-refresh-token');
   });
 
-  it('should not initialize from localStorage if token is expired', () => {
+  it('should not initialize from sessionStorage if token is expired', () => {
     const pastTime = Date.now() - 1000; // 1 second in past
     const mockUser = createMockUser();
 
-    localStorageMock.setItem('uidam_admin_token', 'test-token');
-    localStorageMock.setItem('uidam_admin_refresh_token', 'test-refresh-token');
-    localStorageMock.setItem('uidam_user_profile', JSON.stringify(mockUser));
-    localStorageMock.setItem('uidam_token_expires_at', pastTime.toString());
+    sessionStorageMock.setItem('uidam_admin_token', 'test-token');
+    sessionStorageMock.setItem('uidam_admin_refresh_token', 'test-refresh-token');
+    sessionStorageMock.setItem('uidam_user_profile', JSON.stringify(mockUser));
+    sessionStorageMock.setItem('uidam_token_expires_at', pastTime.toString());
 
     const newStore = configureStore({
       reducer: {
@@ -195,11 +195,11 @@ describe('authSlice', () => {
     // First login
     store.dispatch(loginSuccess({ user: mockUser, tokens: mockTokens }));
     
-    // Set items in localStorage
-    localStorageMock.setItem('uidam_admin_token', 'token');
-    localStorageMock.setItem('uidam_admin_refresh_token', 'refresh');
-    localStorageMock.setItem('uidam_token_expires_at', Date.now().toString());
-    localStorageMock.setItem('uidam_user_profile', JSON.stringify(mockUser));
+    // Set items in sessionStorage
+    sessionStorageMock.setItem('uidam_admin_token', 'token');
+    sessionStorageMock.setItem('uidam_admin_refresh_token', 'refresh');
+    sessionStorageMock.setItem('uidam_token_expires_at', Date.now().toString());
+    sessionStorageMock.setItem('uidam_user_profile', JSON.stringify(mockUser));
     
     // Then logout
     store.dispatch(logout());
@@ -211,11 +211,11 @@ describe('authSlice', () => {
     expect(state.isLoading).toBe(false);
     expect(state.error).toBeNull();
     
-    // Check localStorage is cleared
-    expect(localStorageMock.getItem('uidam_admin_token')).toBeNull();
-    expect(localStorageMock.getItem('uidam_admin_refresh_token')).toBeNull();
-    expect(localStorageMock.getItem('uidam_token_expires_at')).toBeNull();
-    expect(localStorageMock.getItem('uidam_user_profile')).toBeNull();
+    // Check sessionStorage is cleared
+    expect(sessionStorageMock.getItem('uidam_admin_token')).toBeNull();
+    expect(sessionStorageMock.getItem('uidam_admin_refresh_token')).toBeNull();
+    expect(sessionStorageMock.getItem('uidam_token_expires_at')).toBeNull();
+    expect(sessionStorageMock.getItem('uidam_user_profile')).toBeNull();
   });
 
   it('should handle updateUser action', () => {
@@ -282,9 +282,9 @@ describe('authSlice', () => {
     expect(store.getState().auth.user).toBeNull();
   });
 
-  it('should handle invalid localStorage data gracefully', () => {
-    localStorageMock.setItem('uidam_admin_token', 'token');
-    localStorageMock.setItem('uidam_user_profile', 'invalid-json{');
+  it('should handle invalid sessionStorage data gracefully', () => {
+    sessionStorageMock.setItem('uidam_admin_token', 'token');
+    sessionStorageMock.setItem('uidam_user_profile', 'invalid-json{');
     
     const newStore = configureStore({
       reducer: {

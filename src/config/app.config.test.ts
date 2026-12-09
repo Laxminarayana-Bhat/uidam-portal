@@ -37,7 +37,12 @@ describe('app.config', () => {
   };
 
   beforeEach(() => {
+    sessionStorage.removeItem('uidam_tenant_id');
     (runtimeConfig.getConfig as jest.Mock).mockReturnValue(mockConfig);
+  });
+
+  afterEach(() => {
+    sessionStorage.removeItem('uidam_tenant_id');
   });
 
   describe('FEATURE_FLAGS', () => {
@@ -125,6 +130,18 @@ describe('app.config', () => {
         REACT_APP_SESSION_API_PREFIX: undefined,
       });
       expect(API_CONFIG.SESSION_API_PREFIX).toBe('');
+    });
+
+    it('should use the persisted tenant after config is reloaded and follow tenant changes', () => {
+      (runtimeConfig.getConfig as jest.Mock).mockReturnValue({
+        ...mockConfig,
+        REACT_APP_SESSION_API_PREFIX: '/ecsp',
+      });
+      sessionStorage.setItem('uidam_tenant_id', 'sdp');
+      expect(API_CONFIG.SESSION_API_PREFIX).toBe('/sdp');
+
+      sessionStorage.setItem('uidam_tenant_id', 'new-tenant');
+      expect(API_CONFIG.SESSION_API_PREFIX).toBe('/new-tenant');
     });
 
     it('should default API base URL to empty string when not configured', () => {
